@@ -1,7 +1,7 @@
 # domiciloRepartidor
-Sitio estatico (sin build). Backend: Supabase. Despliegue: Vercel.
-- `/` carta del cliente (solo un enlace, sin registro). `/panel/` login unico para restaurante y repartidores.
-- Edita `config.js` con tu URL y clave publica de Supabase.
-- Vercel: importar el repositorio, Framework "Other", sin build, directorio raiz.
-- Primera vez: abre `/panel/`, crea la cuenta del dueño, y luego desactiva el registro publico en Supabase Auth.
+Sitio estatico (sin build) + Supabase. Varios restaurantes en una sola plataforma.
+- `/r/<nombre-del-negocio>` carta del cliente (sin registro). `/` lista los restaurantes activos.
+- `/panel/` login unico: administrador de plataforma, restaurantes (dueños) y repartidores.
+- Restaurante nuevo: "Registrarme" en /panel/ -> queda Pendiente -> el administrador lo activa en la pestaña Plataforma.
+- `vercel.json` reescribe /r/<slug> hacia index.html. Claves publicas en `config.js`.
 # domiciloRepartidor
