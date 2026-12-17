@@ -1,0 +1,53 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Carta</title><link rel="stylesheet" href="style.css"></head>
+<body><main><header class="biz" id="biz"></header><nav class="tabs"><button id="t1" class="on">La carta</button><button id="t2">Mis pedidos</button></nav><div class="chips" id="catbar"></div><section id="v1"></section><section id="v2" class="hide"></section></main>
+<div class="bar hide" id="bar"><button class="btn p" id="cartBtn"></button></div><div id="ov"></div>
+<script src="config.js"></script><script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const U=CFG.SUPABASE_URL+'/rest/v1/',H={apikey:CFG.SUPABASE_KEY,'Content-Type':'application/json'};
+async function api(p,b){const r=await fetch(U+p,b?{method:'POST',headers:H,body:JSON.stringify(b)}:{headers:H});const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||'error');return j}
+const ST={recibido:'Recibido',cocina:'En cocina',listo:'Listo',camino:'En camino',entregado:'Entregado',cancelado:'Cancelado'},FLOW=['recibido','cocina','listo','camino','entregado'];
+const ERR={closed:'El negocio está cerrado en este momento.',missing_contact:'Nombre y teléfono son obligatorios.',missing_address:'Indica la dirección o referencia de entrega.',too_fast:'Espera unos segundos antes de enviar otro pedido.',unavailable:'Un producto ya no está disponible. Actualiza la carta.',empty:'El pedido está vacío.'};
+let S={},cats=[],P={},cart={},tab=1;
+const money=n=>S.currency+' '+Number(n).toFixed(2),tm=s=>{const[h,m]=s.split(':').map(Number);return(h*60+m)%1440};
+function isOpen(){if(!S.is_open)return false;if(!S.sched_enabled)return true;let n;try{n=tm(new Intl.DateTimeFormat('en-GB',{timeZone:S.timezone,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()))}catch(e){return true}const f=tm(S.open_from),t=tm(S.open_to);return f<=t?n>=f&&n<t:n>=f||n<t}
+const closedMsg=()=>S.is_open&&S.sched_enabled?`Cerrado ahora. Atendemos de ${S.open_from.slice(0,5)} a ${S.open_to.slice(0,5)}.`:'El negocio no recibe pedidos en este momento.';
+const codes=()=>{try{return JSON.parse(localStorage.getItem('cyp_orders')||'[]')}catch(e){return[]}};
+const addCode=c=>{c=String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!c)return;const l=codes().filter(x=>x!==c);l.unshift(c);try{localStorage.setItem('cyp_orders',JSON.stringify(l.slice(0,20)))}catch(e){}};
+const cnt=()=>Object.values(cart).reduce((a,b)=>a+b,0),ctot=()=>Object.entries(cart).reduce((a,[i,q])=>a+P[i].price*q,0);
+async function load(){try{S=(await api('settings?select=*&id=eq.1'))[0];cats=(await api('categories?select=id,name,products(id,name,descr,price,soldout,sort)&order=sort&products.order=sort')).filter(c=>c.products.length)}catch(e){$('#v1').innerHTML='<p class="err">No se pudo cargar la carta. Intenta de nuevo.</p>';return}
+ cats.forEach(c=>c.products.forEach(p=>P[p.id]=p));document.title=S.name;drawBiz();drawMenu();bar();const q=new URLSearchParams(location.search).get('p');if(q){addCode(q);setTab(2)}}
+function drawBiz(){const o=isOpen();$('#biz').innerHTML=`<div class="lg">${esc(S.name[0])}</div><span class="eyb">Carta digital</span><h1>${esc(S.name)}</h1><div class="mut">${esc(S.contact)}</div><div class="row" style="gap:8px;justify-content:center;margin-top:6px"><span class="badge ${o?'entregado':'cancelado'}">${o?'Abierto':'Cerrado'}</span>${S.sched_enabled?`<span class="mut">Horario: ${S.open_from.slice(0,5)} a ${S.open_to.slice(0,5)}</span>`:''}</div><div class="dbl"></div>`}
+const ctrl=id=>cart[id]?`<div class="step"><button data-m="${id}" aria-label="Quitar">-</button><span>${cart[id]}</span><button data-a="${id}" aria-label="Agregar">+</button></div>`:`<button class="btn s p" data-a="${id}">Agregar</button>`;
+function drawMenu(){const o=isOpen();let h=o?'':`<div class="card err">${closedMsg()}</div>`;
+ cats.forEach(c=>{h+=`<h2 class="cat" id="cat${c.id}">${esc(c.name)}</h2>`+c.products.map(p=>`<div class="card prod ${p.soldout?'so':''}"><div class="t"><b>${esc(p.name)}</b><span class="mut">${esc(p.descr)}</span><div class="price">${money(p.price)}</div></div><div id="c${p.id}">${p.soldout?'<span class="badge cancelado">Agotado</span>':o?ctrl(p.id):''}</div></div>`).join('')});
+ $('#v1').innerHTML=h||'<p class="mut">La carta aún no tiene productos.</p>';$('#catbar').innerHTML=cats.map(c=>`<button data-go="cat${c.id}">${esc(c.name)}</button>`).join('')}
+$('#catbar').onclick=e=>{const g=e.target.dataset.go;if(g)document.getElementById(g).scrollIntoView({behavior:'smooth',block:'start'})};
+$('#v1').onclick=e=>{const a=e.target.dataset.a,m=e.target.dataset.m;if(a)cart[a]=(cart[a]||0)+1;else if(m){cart[m]--;if(!cart[m])delete cart[m]}else return;$('#c'+(a||m)).innerHTML=ctrl(a||m);bar()};
+function bar(){const n=cnt();$('#bar').classList.toggle('hide',!n||tab!==1);$('#cartBtn').innerHTML=`<span>Ver pedido (${n})</span><span>${money(ctot())}</span>`}
+let timer;function setTab(t){tab=t;$('#t1').classList.toggle('on',t===1);$('#t2').classList.toggle('on',t===2);$('#v1').classList.toggle('hide',t!==1);$('#catbar').classList.toggle('hide',t!==1);$('#v2').classList.toggle('hide',t!==2);bar();clearInterval(timer);if(t===2){loadOrders();timer=setInterval(()=>{if(!document.hidden)loadOrders()},8000)}}
+$('#t1').onclick=()=>setTab(1);$('#t2').onclick=()=>setTab(2);
+const sheet=h=>{$('#ov').innerHTML=`<div class="ov"><div class="sheet">${h}</div></div>`;const o=$('#ov .ov');o.onclick=e=>{if(e.target===o)closeS()}},closeS=()=>$('#ov').innerHTML='';
+$('#cartBtn').onclick=()=>{let sv={};try{sv=JSON.parse(localStorage.getItem('cyp_cust')||'{}')}catch(e){}
+ sheet(`<h2>Tu pedido</h2>`+Object.entries(cart).map(([i,q])=>`<div class="row"><span>${q} x ${esc(P[i].name)}</span><b>${money(P[i].price*q)}</b></div>`).join('')+`<div class="row"><b>Total</b><b>${money(ctot())}</b></div>
+ <label>Nombre</label><input id="f_n" value="${esc(sv.n)}" autocomplete="name"><label>Teléfono</label><input id="f_p" type="tel" value="${esc(sv.p)}" autocomplete="tel">
+ <label>Entrega</label><select id="f_d"><option>Entrega a domicilio</option><option>Recoger en local</option></select>
+ <div id="f_aw"><label>Dirección o referencia de entrega</label><input id="f_a" value="${esc(sv.a)}"></div>
+ <label>Método de pago</label><select id="f_m"><option>Efectivo</option><option>Transferencia</option><option>Contraentrega</option></select>
+ <label>Nota del pedido (opcional)</label><textarea id="f_o" rows="2"></textarea><div class="err" id="f_e"></div>
+ <button class="btn p w" id="send">Confirmar pedido</button><button class="btn w" style="margin-top:8px" id="cl">Seguir viendo la carta</button>`);
+ $('#cl').onclick=closeS;$('#f_d').onchange=e=>$('#f_aw').classList.toggle('hide',e.target.value!=='Entrega a domicilio');$('#send').onclick=send};
+async function send(){const g=i=>$(i).value.trim(),d={name:g('#f_n'),phone:g('#f_p'),delivery:g('#f_d'),address:g('#f_a'),payment:g('#f_m'),note:g('#f_o'),items:Object.entries(cart).map(([id,qty])=>({id:+id,qty}))};
+ $('#send').disabled=true;let r;try{r=await api('rpc/place_order',{p:d})}catch(e){$('#f_e').textContent=ERR[e.message]||'No se pudo enviar. Intenta de nuevo.';$('#send').disabled=false;return}
+ try{localStorage.setItem('cyp_cust',JSON.stringify({n:d.name,p:d.phone,a:d.address}))}catch(e){}addCode(r.code);
+ const txt=`Pedido ${r.code} - ${S.name}\n`+Object.entries(cart).map(([i,q])=>`${q} x ${P[i].name}`).join('\n')+`\nTotal: ${money(r.total)}\nSeguimiento: ${location.origin+location.pathname}?p=${r.code}`;
+ cart={};drawMenu();bar();const wa=String(S.whatsapp||'').replace(/\D/g,'');
+ sheet(`<h2>Pedido recibido</h2><p>Tu código de seguimiento:</p><div class="code">${r.code}</div><p class="mut">Guardamos el código en este dispositivo. Puedes ver el estado en Mis pedidos.</p>`+(wa?`<a class="btn w" style="margin-bottom:8px" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(txt)}">Enviar resumen por WhatsApp (opcional)</a>`:'')+`<button class="btn p w" id="go">Ver mis pedidos</button>`);$('#go').onclick=()=>{closeS();setTab(2)}}
+async function loadOrders(){const c=codes(),v=$('#v2');if(!c.length){v.innerHTML='<p class="mut" style="padding:16px 4px">Aún no has hecho pedidos desde este dispositivo.</p>';return}
+ let os;try{os=await api('rpc/track_orders',{codes:c})}catch(e){return}
+ v.innerHTML=os.map(o=>{const i=FLOW.indexOf(o.status);return `<div class="card"><div class="row"><span class="code" style="font-size:1.2rem">${esc(o.code)}</span><span class="badge ${o.status}">${ST[o.status]}</span></div><div class="mut">${new Date(o.created_at).toLocaleString('es')}</div>
+ ${o.status==='cancelado'?'':`<div class="prog">${FLOW.map((s,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}</div>`}
+ <div style="margin:8px 0">${o.items.map(x=>`<div class="row"><span>${x.qty} x ${esc(x.name)}</span><span>${money(x.price*x.qty)}</span></div>`).join('')}<div class="row"><b>Total</b><b>${money(o.total)}</b></div></div>
+ <div class="mut">${esc(o.delivery)}${o.address?': '+esc(o.address):''}</div>${o.note?`<div class="mut">Nota: ${esc(o.note)}</div>`:''}
+ <div class="row" style="margin-top:6px"><span>${esc(o.payment)}</span><span class="badge ${o.paid?'entregado':'pend'}">${o.paid?'Pagado':'Pendiente de pago'}</span></div>${o.driver_name?`<div class="mut" style="margin-top:6px">Repartidor: ${esc(o.driver_name)}</div>`:''}</div>`}).join('')||'<p class="mut">No se encontraron pedidos.</p>'}
+load();
+</script></body></html>
