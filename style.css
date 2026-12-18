@@ -37,3 +37,8 @@ input[type=checkbox]{width:22px;height:22px}.ck{display:flex;gap:10px;align-item
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.acts .btn{flex:1}.mini{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ac);color:var(--act);padding:12px 18px;border-radius:12px;z-index:60;max-width:90%}
 #v2 .card{border-style:dashed}
+.btn.ld{position:relative;color:transparent!important;pointer-events:none}
+.btn.ld::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:3px solid var(--tx);border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+.btn.p.ld::after{border-color:var(--act);border-top-color:transparent}
+@keyframes sp{to{transform:rotate(360deg)}}
+img.lg{object-fit:cover;background:var(--card)}
